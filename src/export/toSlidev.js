@@ -378,6 +378,7 @@ function slideFm(slide, first) {
 // slides: all of the project's, for the numbers of slide links (one slide's Markdown in the editor)
 export function slideToMarkdown(slide, slides) {
   curNums = slides ? slideNumbers(slides) : new Map()
+  curMorph = new Map() // not the names of the last toSlidev() run
   const fm = slideFm(slide)
   return (fm ? `---\n${fm}\n---\n\n` : '') + slideMd(slide).trim() + '\n'
 }
