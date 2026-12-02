@@ -1,7 +1,7 @@
 import { toggleList } from '../editor/lists.js'
 import { freeSpot } from '../editor/spacing.js'
 import { computed, nextTick, ref } from 'vue'
-import { W, H, deck, ui, uid, cleanEl, regroup, cleanSlides, newSlide, storeImage, storeMedia, deckData, deckFile, createProject, fileOf, decks, deckName, readDataUrl, imageSize, cleanCrop, library, projectFile, restoreProject, safePath, shownSlides, removeLayout, snapshotsWithData, importSnapshots, SNAP_MAX } from './store.js'
+import { W, H, deck, ui, uid, cleanEl, regroup, cleanSlides, newSlide, storeImage, storeMedia, deckData, deckFile, createProject, fileOf, decks, deckName, readDataUrl, imageSize, cleanCrop, library, projectFile, restoreProject, safePath, shownSlides, removeLayout, snapshotsWithData, importSnapshots, SNAP_MAX, mergeAssets } from './store.js'
 import { ELEMENTS, SLIDE_PRESETS } from '../slide/presets.js'
 // the Markdown reader (marked) and writer (Turndown) load on first use, not with the app
 const importSlidev = async (...a) => (await import('../import/importSlidev.js')).importSlidev(...a)
@@ -582,6 +582,32 @@ export const importPresentations = files => run(async () => {
 })
 // presentations dropped into the editor: their slides go in after the current one, in its deck.
 // .pptx/.odp/.pdf/.slides.json are appended; HTML exports and ZIPs open as their own project, as on Home
+// pasted elements: the clipboard data of a copy (untrusted: an old array of elements or { elements, assets }),
+// placed a little off the originals, with the images they use
+export const paste = json => run(() => {
+  const d = JSON.parse(json)
+  const list = Array.isArray(d) ? d : Array.isArray(d?.elements) ? d.elements : []
+  mergeAssets(Array.isArray(d) ? {} : d?.assets)
+  pasteElements(list)
+  if (ui.sel.length < list.length) toast(t('{0} elements could not be pasted.', list.length - ui.sel.length))
+})
+// the Markdown dialog's slides: in place of the current slide (target 'slide', which keeps its id so links stay)
+// or after it as new slides, in its deck
+export const applyMarkdown = (md, target) => run(async () => {
+  const cur = slide.value, replace = target === 'slide'
+  const file = replace ? fileOf(cur) : `${String(decks.value.length).padStart(2, '0')}_New.md`
+  const slides = await markdownToSlides(md, file, replace ? slideIds() : undefined)
+  if (!slides.length) return toast(t('No slide content found.'))
+  if (replace) {
+    for (const s of slides) s.file = cur.file
+    slides[0].id = cur.id
+    deck.slides.splice(ui.slide, 1, ...slides)
+  } else {
+    deck.slides.splice(ui.slide + 1, 0, ...slides.map(s => ({ ...s, file: cur.file })))
+    ui.slide++
+  }
+  toast(t(slides.length > 1 ? '{0} slides applied.' : '{0} slide applied.', slides.length))
+})
 export const appendPresentations = files => run(async () => {
   const read = { pptx: importPptx, potx: importPptx, odp: importOdp, otp: importOdp, pdf: importPdf, json: async f => JSON.parse(await f.text()) }
   let pos = ui.slide + 1
@@ -591,7 +617,7 @@ export const appendPresentations = files => run(async () => {
     toast(t('Importing {0} …', f.name), 0)
     const r = await read[ext](f, (i, k) => toast(t('{0}: page {1} of {2} …', f.name, i, k), 0))
     if (!Array.isArray(r?.slides)) throw new Error(t('Not a valid project file'))
-    for (const [k, v] of Object.entries(r.assets || {})) if (!deck.assets[k] && typeof v === 'string' && /^data:(image|video|audio)\//.test(v)) deck.assets[k] = v
+    mergeAssets(r.assets)
     const file = deck.slides[pos - 1]?.file
     const slides = cleanSlides(r.slides).map(s => ({ ...s, file }))
     // another slide size: scaled to fit and centred

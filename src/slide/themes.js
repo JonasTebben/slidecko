@@ -81,8 +81,11 @@ try {
   const own = JSON.parse(globalThis.localStorage?.getItem(THEME_KEY) || '{}')
   for (const [id, th] of Object.entries(own || {})) { const c = cleanTheme(th); if (c && validThemeId(id) && !isBuiltin(id)) THEMES[id] = c }
 } catch { /* private mode or broken entry: no own themes */ }
+// a failed write (storage full) is reported through onThemeSaveFail (set by store.js, which shows the message)
+let themeSaveFailed = () => {}
+export const onThemeSaveFail = f => { themeSaveFailed = f }
 const persistThemes = () => {
-  try { localStorage.setItem(THEME_KEY, JSON.stringify(Object.fromEntries(themeIds(true).map(id => [id, toRaw(THEMES[id])])))) } catch {}
+  try { localStorage.setItem(THEME_KEY, JSON.stringify(Object.fromEntries(themeIds(true).map(id => [id, toRaw(THEMES[id])])))) } catch { themeSaveFailed() }
 }
 // a free id for a theme name ('Mein Theme' -> 'mein-theme', 'mein-theme-2' …)
 export function newThemeId(name) {

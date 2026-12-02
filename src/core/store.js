@@ -1,7 +1,7 @@
 import { reactive, watch, toRaw, computed } from 'vue'
 import { slideHash, layoutOf, decorations, readLayers } from '../slide/slidevModel.js'
-import { TRANSITIONS } from '../import/parseSlidev.js'
-import { THEMES, FONTS, fontStack, setOwnFonts, DEFAULT_THEME, validThemeId, importTheme, themeFile, themeLayouts, cleanTheme } from '../slide/themes.js'
+import { TRANSITIONS } from '../slide/frontmatter.js'
+import { THEMES, FONTS, fontStack, setOwnFonts, DEFAULT_THEME, validThemeId, importTheme, themeFile, themeLayouts, cleanTheme, onThemeSaveFail } from '../slide/themes.js'
 import { SLIDE_PRESETS } from '../slide/presets.js'
 import { parseRatio, formatSize } from '../slide/format.js'
 import { t } from './i18n.js'
@@ -105,6 +105,11 @@ export function stepMove(slides, i, k, d) {
   return { slide: j, step: j === i ? k : d > 0 ? 0 : clickSteps(slides[j]).length }
 }
 
+// pictures, video and sound another project brought along (paste, inserted files): only those this project lacks,
+// and only media data (no fonts: those come with their own checks in loadDeck)
+export function mergeAssets(assets) {
+  for (const [k, v] of Object.entries(assets && typeof assets === 'object' ? assets : {})) if (!deck.assets[k] && typeof v === 'string' && /^data:(image|video|audio)\//.test(v)) deck.assets[k] = v
+}
 // Replaces the open project's content (keeps its id).
 export function loadDeck(d) {
   if (!Array.isArray(d?.slides)) throw new Error(t('Not a valid project file'))
@@ -284,6 +289,7 @@ let timer, due = false
 // used assets of the last asset write: images come and go with edits and undo, so a changed set is written again
 let assetKey = null
 let undone = false // undo/redo just set the deck to a history state: the change it causes is no new edit
+onThemeSaveFail(() => { ui.status = t('Own themes could not be stored in this browser (storage full). Your projects keep their theme.') })
 const usedKey = () => Object.keys(usedAssets()).sort().join('\0')
 function flush() {
   clearTimeout(timer)
@@ -301,8 +307,9 @@ function flush() {
     while (history.length > 2 && (history.length > 200 || size > HISTORY_MAX)) size -= history.shift().length
     at = history.length - 1
   }
-  persist(json)
+  // the pictures first: a tab closed between the two writes then leaves unused pictures, not a project missing some
   if (usedKey() !== assetKey) persistAssets()
+  persist(json)
 }
 const dirty = () => due && !undone // an edit not yet in history (may turn out to change nothing)
 export function undo(step = -1) {
@@ -324,8 +331,8 @@ export function undo(step = -1) {
   setFormat(d.aspectRatio, d.canvasWidth)
   Object.assign(ui, { slide: i, sel, editing: null })
   // saved right away; the change it causes is no new edit (dirty() would grey out Redo for 300 ms)
-  persist(history[at])
   if (usedKey() !== assetKey) persistAssets()
+  persist(history[at])
   undone = true
 }
 export const redo = () => undo(1)
@@ -360,14 +367,25 @@ const get = k => idb('readonly', s => s.get(k))
 const put = (k, v) => idb('readwrite', s => s.put(v, k))
 const del = k => idb('readwrite', s => s.delete(k))
 const saveFailed = e => { ui.save = 'failed'; ui.status = t('Saving in the browser failed – please save as a file! ({0})', e.message) }
-// the open project holds a lock: a second tab with the same project says so (both would save over each other)
-let unlock = () => {}
-const claim = id => {
+// the open project holds a lock: a second tab with the same project only shows it and saves nothing (ui.readOnly),
+// until takeOver() there; the tab it was taken from then stops saving (both would save over each other)
+let unlock = () => {}, claimed = null // claimed: the project whose lock this tab holds or is being granted
+const claim = (id, steal) => {
+  if (claimed === id && !steal && !ui.readOnly) return // opened again here (also by takeOver): asking again would collide with its own lock
   unlock()
-  navigator.locks?.request('slidecko:' + id, { ifAvailable: true }, lock => {
-    if (!lock) { ui.status = t('This project is also open in another tab. Edit it in one tab only: each tab saves its own state.'); return }
+  claimed = id
+  ui.readOnly = false
+  navigator.locks?.request('slidecko:' + id, steal ? { steal: true } : { ifAvailable: true }, lock => {
+    if (!lock) { ui.readOnly = true; return }
     return new Promise(r => { unlock = r })
-  }).catch(() => {})
+  }).catch(e => { if (e?.name === 'AbortError' && deck.id === id) ui.readOnly = true }) // taken over by another tab
+}
+// "Edit here": this tab takes the project over and shows its stored state (what the other tab saved)
+export async function takeOver() {
+  const id = deck.id
+  claim(id, true)
+  due = false // what was typed here while read-only was never saved; the other tab's state wins
+  await openProject(id)
 }
 const remember = id => { try { localStorage.setItem('slides-builder:last', id) } catch {} claim(id) }
 
@@ -446,14 +464,20 @@ export function reloadForUpdate() {
 }
 // the browsers' messages for a module that could not be loaded
 export const staleChunk = e => /dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String(e?.message || e))
+// the definition of the project's own theme (t:), written when it changed: own themes live in localStorage, which
+// can be full or cleared; opening the project brings a lost theme back from here
+let themeKey = null
 function persist(json) {
-  if (!deck.id) return
+  if (!deck.id || ui.readOnly) return
   const m = meta(), id = m.id // the job may run after a switch to another project
   library.list = [m, ...library.list.filter(p => p.id !== id)]
-  queue(() => Promise.all([put('p:' + id, json), saveList(m)]))
+  const def = themeDef(deck.theme), key = id + (def ? JSON.stringify(def) : '')
+  const theme = key !== themeKey
+  themeKey = key
+  queue(() => Promise.all([put('p:' + id, json), saveList(m), theme && (def ? put('t:' + id, def) : del('t:' + id))]))
 }
 function persistAssets() {
-  if (!deck.id) return
+  if (!deck.id || ui.readOnly) return
   const assets = usedAssets(), id = deck.id, files = toRaw(deck.files)
   assetKey = Object.keys(assets).sort().join('\0')
   queue(() => Promise.all([put('a:' + id, assets), put('f:' + id, files)]), true)
@@ -464,7 +488,7 @@ function persistAssets() {
 export async function openProject(id) {
   flush() // the last 300 ms of edits belong to the project being left
   await saving // a read started before the queued writes would get the old state (the same project opened again)
-  const [json, assets, files] = await Promise.all([get('p:' + id), get('a:' + id), get('f:' + id)])
+  const [json, assets, files, theme] = await Promise.all([get('p:' + id), get('a:' + id), get('f:' + id), get('t:' + id)])
   if (!json) {
     library.list = library.list.filter(p => p.id !== id)
     removed.add(id)
@@ -476,7 +500,7 @@ export async function openProject(id) {
   deck.assets = {}
   deck.files = {}
   deck.id = id
-  loadDeck({ ...data, assets, files })
+  loadDeck({ ...data, assets, files, themeDef: !THEMES[data.theme] ? theme : undefined }) // only a theme this browser lost
   startHistory()
   assetKey = usedKey() // what a: holds
   ui.home = false
@@ -495,8 +519,8 @@ export async function createProject(d, replace) {
   startHistory()
   ui.home = false
   remember(deck.id)
-  persist(snapshot())
   persistAssets()
+  persist(snapshot())
   await saving
 }
 export async function removeProject(id) {
@@ -506,22 +530,23 @@ export async function removeProject(id) {
     due = false
     deck.id = ''
     unlock()
+    claimed = null
     ui.home = true
     await saving
   }
   library.list = library.list.filter(p => p.id !== id)
   removed.add(id)
   added.delete(id)
-  await Promise.all([del('p:' + id), del('a:' + id), del('f:' + id), del('s:' + id), saveList()])
+  await Promise.all([del('p:' + id), del('a:' + id), del('f:' + id), del('s:' + id), del('t:' + id), saveList()])
 }
 // the open project's latest edits must be in storage before it is read from there
 const settled = () => { flush(); return saving }
 export async function duplicateProject(id) {
   await settled()
-  const [json, assets, files] = await Promise.all([get('p:' + id), get('a:' + id), get('f:' + id)])
+  const [json, assets, files, theme] = await Promise.all([get('p:' + id), get('a:' + id), get('f:' + id), get('t:' + id)])
   if (!json) throw new Error(t('Project not found'))
   const d = JSON.parse(json)
-  await createProject({ ...d, title: t('{0} (copy)', d.title || t('Presentation')), assets, files })
+  await createProject({ ...d, title: t('{0} (copy)', d.title || t('Presentation')), assets, files, themeDef: !THEMES[d.theme] ? theme : undefined })
 }
 
 // renames a stored project without opening it (the open one: through deck.title, saved as usual)
@@ -538,11 +563,11 @@ export async function renameProject(id, title) {
 // the same .slides.json as deckFile(), read straight from storage without opening the project
 export async function projectFile(id) {
   await settled()
-  const [json, assets, files] = await Promise.all([get('p:' + id), get('a:' + id), get('f:' + id)])
+  const [json, assets, files, theme] = await Promise.all([get('p:' + id), get('a:' + id), get('f:' + id), get('t:' + id)])
   if (!json) throw new Error(t('Project not found'))
   const updated = library.list.find(p => p.id === id)?.updated
   const d = JSON.parse(json)
-  return JSON.stringify({ format: 'slides-builder', version: FILE_VERSION, id, updated, ...d, assets: assets || {}, files: files || {}, styles: usedStyles(d.slides), themeDef: themeDef(d.theme) })
+  return JSON.stringify({ format: 'slides-builder', version: FILE_VERSION, id, updated, ...d, assets: assets || {}, files: files || {}, styles: usedStyles(d.slides), themeDef: themeDef(d.theme) ?? theme ?? undefined })
 }
 // a .slides.json goes back into the project it was saved from (id) instead of a copy next to it;
 // a backup older than the browser copy must not overwrite newer work: it comes in as a separate copy
@@ -587,7 +612,7 @@ function changeSnaps(fn, extra = {}) {
   return p
 }
 export function saveSnapshot(json = snapshot()) {
-  if (!deck.id) return Promise.resolve()
+  if (!deck.id || ui.readOnly) return Promise.resolve()
   lastSnap = Date.now()
   return changeSnaps(list => addSnap(list, { at: lastSnap, slides: JSON.parse(json).slides.length, json }))
 }

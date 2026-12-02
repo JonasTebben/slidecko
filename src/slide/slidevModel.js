@@ -1,6 +1,6 @@
 // The parts of the Slidev model the editor itself needs (shapes, fields, layouts, hashes, paths); the Markdown writer
 // (toSlidev.js, with Turndown) loads only when a project is exported to Slidev
-import { fmGet } from '../import/parseSlidev.js'
+import { fmGet } from './frontmatter.js'
 import { themeOf } from './themes.js'
 
 // identity of a slide's content, ignoring element ids (they change on every load) and the output of runnable code (Slidev runs it itself)

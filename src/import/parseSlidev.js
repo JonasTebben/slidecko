@@ -1,6 +1,8 @@
 import { marked } from 'marked'
 import { parseDuration } from '../present/rehearse.js'
 import { mathMarked } from '../slide/math.js'
+import { fmGet, TRANSITIONS, trOf, EFFECTS, fmHidden } from '../slide/frontmatter.js'
+export { fmGet, TRANSITIONS, trOf, EFFECTS, fmHidden }
 
 // $…$ and $$…$$ stay TeX source (Slidev's KaTeX notation) for every Markdown import
 marked.use(mathMarked)
@@ -14,19 +16,11 @@ marked.use(mathMarked)
 
 // Slidev layouts that centre their content; everything else is treated as a normal content slide
 export const COVER = ['cover', 'intro', 'quiz', 'section', 'statement', 'fact', 'center']
-export const fmGet = (fm, key) => fm?.match(new RegExp(`^${key}:\\s*(.*)$`, 'm'))?.[1].trim().replace(/^['"]|['"]$/g, '')
-// Slidev hides a slide with `hide: true` (alias `disabled: true`)
-// slide transitions the editor offers (Slidev's built-in names); 'none' turns the project's default off for one slide
-export const TRANSITIONS = ['none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'morph']
-// Magic move is Slidev's `view-transition` (older exports wrote `transition: fade` plus `slidecko-transition: morph`)
-export const trOf = fm => (fmGet(fm, 'slidecko-transition') === 'morph' || fmGet(fm, 'transition') === 'view-transition' ? 'morph' : fmGet(fm, 'transition'))
 // Slidev's v-click value -> click step: "2" is that step, an empty one (or "+1") the step after the last one
 export const clickOf = (v, last) => (v = String(v).trim().replace(/^['"]|['"]$/g, ''), /^\d+$/.test(v) ? +v : last + (+v || 1))
 // an element's Slidev click attributes (attr(name): value or null) -> { click, clickUntil, last: the new last step }:
 // v-click="2" or "'+1'", v-click="[2, 4]" (visible from 2, gone at 4; a relative end counts from the start),
 // v-click.hide="3" (gone at 3), v-after (with the previous click)
-// entrance effects of an element that appears on click (fade, the default, has no name): Slidev's v-motion start state
-export const EFFECTS = { 'fly-left': '{ x: -120 }', 'fly-right': '{ x: 120 }', 'fly-up': '{ y: 120 }', zoom: '{ scale: 0.6 }' }
 const effectOf = init => init && Object.keys(EFFECTS).find(k => {
   const x = +init.match(/\bx:\s*(-?[\d.]+)/)?.[1] || 0, y = +init.match(/\by:\s*(-?[\d.]+)/)?.[1] || 0
   return { 'fly-left': x < 0, 'fly-right': x > 0, 'fly-up': !x && y > 0, zoom: !x && !y && /\bscale:/.test(init) }[k]
@@ -45,7 +39,6 @@ export function clickAttrs(attr, last) {
   if (!(out.clickUntil > (out.click || 0))) delete out.clickUntil
   return { ...out, last: Math.max(last, out.click || 0, range ? 0 : out.clickUntil || 0) }
 }
-export const fmHidden =fm => fmGet(fm, 'hide') === 'true' || fmGet(fm, 'disabled') === 'true'
 
 // the slide format of a Slidev headmatter: { aspectRatio: '4/3', canvasWidth: 980 } (keys only when set);
 // '4:3' and "'16/9'" become '4/3' / '16/9', numbers stay as written ('1.6')

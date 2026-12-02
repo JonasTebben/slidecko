@@ -6,7 +6,7 @@ import { tour, stepsFor, nextStep, place } from '../editor/tour.js'
 import { deck, ui, removeProject } from '../core/store.js'
 import { t } from '../core/i18n.js'
 import { kbd } from '../core/keys.js'
-import { openTutorial } from '../editor/tutorial.js'
+import { openTutorial } from '../editor/panels.js'
 
 const steps = computed(() => stepsFor(tour.full))
 const step = computed(() => steps.value[tour.i])

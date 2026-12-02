@@ -1,17 +1,8 @@
-// Markdown tutorial: lessons and their checks. Pure apart from the open state; the texts are English t() keys.
-import { reactive } from 'vue'
+// Markdown tutorial: lessons and their checks (the open state is in panels.js); the texts are English t() keys.
 import { parseSlidev } from '../import/parseSlidev.js'
 import { LAYOUTS } from '../slide/themes.js'
 
-// API for other parts of the app (e.g. the tour): openTutorial({ fromTour, onClose }) opens it (fromTour skips the intro);
-// onClose({ finished, created }) runs once when it closes: finished = the last lesson was solved, created = a project was made from it
-export const tutorial = reactive({ open: false, fromTour: false, onClose: null })
-export const openTutorial = ({ fromTour = false, onClose = null } = {}) => Object.assign(tutorial, { open: true, fromTour, onClose })
-export function closeTutorial(result = { finished: false, created: false }) {
-  const cb = tutorial.onClose
-  Object.assign(tutorial, { open: false, fromTour: false, onClose: null })
-  cb?.(result)
-}
+export { tutorial, openTutorial, closeTutorial } from './panels.js'
 
 const lines = (md, rx) => md.split('\n').filter(l => rx.test(l)).length
 const slides = md => parseSlidev(md)

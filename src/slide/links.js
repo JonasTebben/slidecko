@@ -1,4 +1,4 @@
-import { fmGet } from '../import/parseSlidev.js'
+import { fmGet } from './frontmatter.js'
 
 // Links to slides and the table of contents (Slidev's <Link to> and <Toc>). Pure: used by the store, the slide view and every export.
 // A link names its slide by id (kept across reloads by cleanSlides), so reordering keeps it; numbers are worked out on export.

@@ -130,9 +130,9 @@ The hosted site deploys a version of this repository's `main`; when it is live, 
 
 | Path | Purpose |
 | --- | --- |
-| `src/import/parseSlidev.js` | Markdown → slides (frontmatter, `src:` includes, blocks) |
+| `src/import/parseSlidev.js` | Markdown → slides (frontmatter, `src:` includes, blocks); loads `marked`, so the startup code takes frontmatter lines, transitions and effects from `src/slide/frontmatter.js` |
 | `src/editor/source.js`, `src/editor/sourceLang.js`, `src/components/SourceEditor.vue` | Markdown source editor: deck files to slide texts and back, lint and format, Slidev frontmatter highlighting, and its window (lazy-loaded) |
-| `src/editor/tutorial.js`, `src/components/MarkdownTutorial.vue` | Markdown tutorial: lessons with their checks, and its dialog (lazy-loaded) |
+| `src/editor/tutorial.js`, `src/components/MarkdownTutorial.vue` | Markdown tutorial: lessons with their checks, and its dialog (lazy-loaded); its open state, like the source editor's, is in `src/editor/panels.js`, so the app shell does not load the Markdown parser |
 | `src/import/importSlidev.js` | renders each slide like Slidev does and measures its elements |
 | `src/import/importOffice.js` | PowerPoint and OpenDocument import |
 | `src/export/toSlidev.js` | slides → Slidev project files |
@@ -150,6 +150,7 @@ The hosted site deploys a version of this repository's `main`; when it is live, 
 | `src/core/keys.js`, `src/components/KeysDialog.vue` | keyboard shortcuts: defaults, user changes, the dialog |
 | `src/core/offline.js`, `sw.template.js`, `public/manifest.webmanifest` | offline use: the service worker (filled in by `vite.config.js`), connection state, updates; the app manifest |
 | `src/core/install.js` | "Slidecko as an app": the browser's install dialog, Safari's steps, the one-time hint |
+| `src/present/usePresenter.js` | presenting as `App.vue` uses it: start and stop, keys, taps and swipes, laser and pen, the kept drawing, click steps, notes, transitions, the audience window (App.vue draws the presenter) |
 | `src/present/audience.js` | the audience window: a second window for the projector, with the presenter view in the first |
 | `src/present/wake.js` | keeps the screen on while presenting (Screen Wake Lock) |
 | `src/export/range.js` | the export dialog's slide range ("1-3, 5, 8-") |

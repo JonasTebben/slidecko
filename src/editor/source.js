@@ -1,8 +1,7 @@
 // The source editor's logic: a deck file as one Slidev Markdown text, back to slides, lint and format.
-import { reactive } from 'vue'
 import { splitSlides } from '../import/parseSlidev.js'
 
-export const source = reactive({ open: false }) // the source editor (SourceEditor.vue) is shown
+export { source } from './panels.js'
 
 // the Markdown of one slide as slideToMarkdown writes it, from a splitSlides part
 const chunkOf = s => (s.fm ? `---\n${s.fm}\n---\n\n` : '') + s.body.join('\n').trim() + '\n'

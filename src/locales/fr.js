@@ -1367,7 +1367,6 @@ export default {
   "Loading a theme needs a connection.": "Le chargement d’un thème nécessite une connexion.",
   "Theme “{0}” updated": "Thème « {0} » mis à jour",
   "The theme could not be loaded: {0}": "Le thème n’a pas pu être chargé : {0}",
-  "This project is also open in another tab. Edit it in one tab only: each tab saves its own state.": "Ce projet est aussi ouvert dans un autre onglet. Modifiez-le dans un seul onglet : chaque onglet enregistre son propre état.",
   "This file comes from a newer Slidecko. What this version does not know is left out.": "Ce fichier vient d’une version plus récente de Slidecko. Ce que cette version ne connaît pas est omis.",
   "{0} elements could not be read and were left out.": "{0} éléments n’ont pas pu être lus et ont été omis.",
   "The browser’s storage was full: older snapshots of this project were removed to make room.": "Le stockage du navigateur était plein : des instantanés plus anciens de ce projet ont été supprimées pour faire de la place.",
@@ -1378,4 +1377,7 @@ export default {
   "Comment on this slide (not shown when presenting)": "Commentaire sur cette diapositive (invisible pendant la présentation)",
   "Add comment": "Ajouter un commentaire",
   "{0} open comments": "{0} commentaires ouverts",
+  "Own themes could not be stored in this browser (storage full). Your projects keep their theme.": "Les thèmes personnels n’ont pas pu être enregistrés dans ce navigateur (stockage plein). Vos projets gardent leur thème.",
+  "This project is open in another tab. Changes made here are not saved.": "Ce projet est ouvert dans un autre onglet. Les modifications faites ici ne sont pas enregistrées.",
+  "Edit here": "Modifier ici",
 }

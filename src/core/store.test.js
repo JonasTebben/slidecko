@@ -56,7 +56,7 @@ globalThis.indexedDB = real
 
 test('a write the browser aborts (full disk) is a failed save, not a saved one', async () => {
   data.set('p:x', JSON.stringify({ title: 'Old', slides: [] }))
-  quota = true
+  quota = 'p:x' // the project's own write: the project list is written alongside, and whichever finished first took `true`
   await assert.rejects(S.renameProject('x', 'New'))
   assert.equal(JSON.parse(data.get('p:x')).title, 'Old')
 })
@@ -345,4 +345,21 @@ test('comments: text only, trimmed and limited, author/time/done kept when valid
   const [s] = cleanSlides([{ elements: [], comments: [{ text: '  Check the figure ', author: ' Ann ', at: 1700000000000.4, done: true }, { text: '   ' }, { text: 'x', at: -1, done: 'yes', html: '<b>' }, 'junk'] }])
   assert.deepEqual(s.comments, [{ text: 'Check the figure', author: 'Ann', at: 1700000000000, done: true }, { text: 'x' }])
   assert.equal(cleanSlides([{ elements: [], comments: [] }])[0].comments, undefined)
+})
+test('an own theme the browser lost comes back from the project when it opens; pictures are written before the project', async () => {
+  const { saveTheme, deleteTheme, THEMES } = await import('../slide/themes.js')
+  saveTheme('lost-theme', { name: 'Lost', vars: { bg: '#123456' } })
+  await S.createProject({ title: 'T', theme: 'lost-theme', slides: [{ elements: [] }] })
+  const id = S.deck.id
+  await new Promise(r => setTimeout(r, 50))
+  assert.equal(data.get('t:' + id)?.vars?.bg, '#123456')
+  const order = [...data.keys()].filter(k => k.endsWith(':' + id))
+  assert.ok(order.indexOf('a:' + id) < order.indexOf('p:' + id), order.join())
+  deleteTheme('lost-theme') // localStorage cleared or full
+  assert.equal(THEMES['lost-theme'], undefined)
+  assert.ok(await S.openProject(id))
+  assert.equal(S.deck.theme, 'lost-theme')
+  assert.equal(THEMES['lost-theme']?.vars.bg, '#123456')
+  deleteTheme('lost-theme')
+  await S.removeProject(id) // no open project, so no delayed save lands in another test
 })

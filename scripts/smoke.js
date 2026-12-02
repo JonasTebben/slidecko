@@ -280,12 +280,26 @@ await step('dev: a photo larger than 2560 px is scaled down on insert, a small o
   })
   if (JSON.stringify(r) !== '[{"w":2560,"h":1280},{"w":800,"h":400},2560]') throw new Error(JSON.stringify(r))
 })
-await step('dev: the same project in a second tab says so (both tabs would save over each other)', async () => {
+await step('dev: the same project in a second tab only shows it until "Edit here"; then the first tab stops saving', async () => {
   const id = await page.evaluate(async () => (await import('/src/core/store.js')).deck.id)
   const q = await page.context().newPage()
   await q.goto(DEV + '?lang=en#' + id + '/1')
-  await q.waitForFunction(async () => /also open in another tab/.test((await import('/src/core/store.js')).ui.status), null, { timeout: 20000 })
+  await q.waitForSelector('.readonly-bar', { timeout: 20000 })
+  // an edit in the read-only tab is not stored
+  const stored = () => q.evaluate(async () => (await import('/src/core/store.js')).library.list.find(p => p.id === location.hash.slice(1).split('/')[0])?.updated)
+  const before = await stored()
+  await q.evaluate(async () => { (await import('/src/core/store.js')).deck.title = 'not saved' })
+  await q.waitForTimeout(600) // past the 300 ms save delay: nothing may be written
+  if ((await stored()) !== before) throw new Error('the read-only tab saved')
+  await q.locator('.readonly-bar button').click()
+  await q.waitForSelector('.readonly-bar', { state: 'detached' })
+  // the stored state replaces the unsaved edit once it is read back from storage
+  await q.waitForFunction(async () => (await import('/src/core/store.js')).deck.title !== 'not saved', null, { timeout: 10000 }).catch(() => { throw new Error('taking over kept the unsaved edit') })
+  await page.waitForFunction(async () => (await import('/src/core/store.js')).ui.readOnly, null, { timeout: 10000 })
+  await page.waitForSelector('.readonly-bar')
   await q.close()
+  await page.locator('.readonly-bar button').click() // and back, for the steps after this one
+  await page.waitForSelector('.readonly-bar', { state: 'detached' })
 })
 await step('dev: a link with ?tutorial opens the tutorial once', async () => {
   const q = await page.context().newPage()

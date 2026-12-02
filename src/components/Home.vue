@@ -9,7 +9,7 @@ import { SLIDE_PRESETS } from '../slide/presets.js'
 import { importPresentations, IMPORT_ACCEPT, download, exportAllProjects, errorText, newPresentation, newFromTemplate, TEMPLATES } from '../core/actions.js'
 import { t, lang } from '../core/i18n.js'
 import { TOUR_KEY, begin } from '../editor/tour.js'
-import { openTutorial } from '../editor/tutorial.js'
+import { openTutorial } from '../editor/panels.js'
 import { HOME_URL } from '../core/support.js'
 import { canPrompt, iosSafari, installed, installDismissed, dismissInstall, promptInstall } from '../core/install.js'
 
