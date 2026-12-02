@@ -1,0 +1,20 @@
+# Weekly update pull requests; CI (tests, build, smoke) checks each one before it is merged by hand.
+# Versions stay pinned exactly. A new package that an update pulls into dist/ under a non-MIT licence goes into NOTICE.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # one PR for all minor and patch updates, majors one by one
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
