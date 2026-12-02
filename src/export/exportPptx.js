@@ -2,8 +2,8 @@ import PptxGenJS from 'pptxgenjs'
 import JSZip from 'jszip'
 import { toJpeg, toPng, getFontEmbedCSS } from 'html-to-image'
 import { OdpDoc } from './exportOdp.js'
-import { onePPr, numberFont, decorative, DECORATIVE, clickTiming, uniqueIds } from './pptxFix.js'
-import { W, H, deck } from '../core/store.js'
+import { onePPr, numberFont, decorative, DECORATIVE, clickTiming, uniqueIds, commentParts } from './pptxFix.js'
+import { W, H, deck, fileOf, deckName } from '../core/store.js'
 import { SHADOWS } from '../slide/themes.js'
 import { t } from '../core/i18n.js'
 import { linkTarget } from '../slide/links.js'
@@ -448,6 +448,8 @@ export async function exportPptx(root, name = deck.title, slides = [], { format 
   slideNo = new Map()
   slides.forEach((s, i) => { if (!slideNo.has(s.id)) slideNo.set(s.id, i + 1) }) // a quiz's solution copy comes second
   const model = new Map([...slides, { elements: deck.master }, ...deck.layouts].flatMap(s => s.elements.map(e => [e.id, e])))
+  const files = new Set(slides.map(fileOf)), titles = new Set()
+  let section, sectionTitle
   const timing = [] // per slide: the objects of each element that appears or disappears on click, with its steps
 
   for (const [index, node] of [...root.querySelectorAll('.slide')].entries()) {
@@ -465,8 +467,20 @@ export async function exportPptx(root, name = deck.title, slides = [], { format 
       }
       masterName = masters[key]
     }
-    const slide = images ? pptx.addSlide() : pptx.addSlide(masterName ? { masterName } : undefined)
+    // decks become sections (only when more than one is exported); every slide names its section, or pptxgenjs adds a
+    // "Default" one; a title used twice (a deck that comes back later) gets a number, sections are looked up by title
+    const file = slides[index] && fileOf(slides[index])
+    if (file && file !== section && files.size > 1) {
+      const name = file === deck.entry ? t('Main deck') : deckName(file)
+      let n = 1
+      while (titles.has(sectionTitle = n > 1 ? `${name} ${n}` : name)) n++
+      titles.add(sectionTitle)
+      pptx.addSection({ title: sectionTitle })
+    }
+    section = file || section
+    const slide = pptx.addSlide({ ...(!images && masterName && { masterName }), ...(sectionTitle && { sectionTitle }) })
     if (slides[index]?.notes) slide.addNotes(slides[index].notes)
+    if (odp && slides[index]?.comments && slides.findIndex(x => x.id === slides[index].id) === index) slide.addComments(slides[index].comments) // PowerPoint: see insets
     if (images) {
       slide.addImage({ data: images[index], x: 0, y: 0, w: W * IN, h: H * IN })
       continue
@@ -640,6 +654,14 @@ async function insets(buf, slides, timing) {
     const before = slides[+path.match(/\d+/)[0] - 2], name = before && (before.transition || deck.transition), tr = name === 'morph' ? MORPH : PPT_TRANSITION[name] && `<p:transition spd="med">${PPT_TRANSITION[name]}</p:transition>`
     zip.file(path, decorative(numberFont(onePPr(xml.replace(/(<a:pPr[^>]*?marL="\d+") indent="-\d+"([^>]*>(?:(?!<\/a:pPr>).)*?)<a:buSzPct val="100000"\/><a:buChar char="&#x200B;"\/>/g, '$1 indent="0"$2<a:buNone/>')))
       .replace('</p:clrMapOvr>', m => m + (tr || '') + clickTiming(xml, timing[+path.match(/\d+/)[0] - 1]))))
+  }
+  // review comments, on the first copy of a slide only (a quiz's solution copy follows it)
+  const cm = commentParts(slides.map((s, i) => slides.findIndex(x => x.id === s.id) === i && s.comments))
+  if (cm) {
+    const edit = async (path, f) => { const x = await zip.file(path)?.async('string'); if (x) zip.file(path, f(x)) }
+    for (const [path, x] of Object.entries(cm.parts)) zip.file(path, x)
+    for (const [path, [type, target]] of Object.entries(cm.rels)) await edit(path, x => x.replace('</Relationships>', `<Relationship Id="rIdSlideckoCm" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/></Relationships>`))
+    await edit('[Content_Types].xml', x => x.replace('</Types>', Object.entries(cm.types).map(([p, t]) => `<Override PartName="${p}" ContentType="${t}"/>`).join('') + '</Types>'))
   }
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })
 }

@@ -342,6 +342,7 @@ const mod = computed(() => isMac ? '⌘' : t('Ctrl+'))
 
 // --- slide list (decks) ---
 const groups = computed(() => decks.value.map(d => ({ ...d, slides: deck.slides.slice(d.start, d.start + d.count) })))
+const openComments = s => s.comments?.filter(c => !c.done).length || 0
 const toggle = file => { const s = new Set(collapsed.value); s.has(file) ? s.delete(file) : s.add(file); collapsed.value = s }
 let dragFrom = null, deckFrom = null
 const dropDeck = ref(null) // group index the dragged deck would land in front of
@@ -1282,6 +1283,7 @@ function onClipboard(e) {
                   @click="ui.slide = g.start + j" @dblclick="present(g.start + j)" @contextmenu="onThumbContext($event, g.start + j)" @dragstart="dragStart($event, g.start + j)">
                   <SlideView :slide="s" :index="g.start + j" :style="thumbStyle" inert aria-hidden="true" />
                   <span v-if="s.hidden" class="hidden-badge" :title="t('Hidden: skipped when presenting and exporting')"><Icon name="eyeOff" :size="14" /></span>
+                  <span v-if="openComments(s)" class="comment-badge" :title="t('{0} open comments', openComments(s))"><Icon name="comment" :size="11" />{{ openComments(s) }}</span>
                   <span v-if="a11yOn[g.start + j]" class="a11y-count" :title="t('{0} issues', a11yOn[g.start + j])">{{ a11yOn[g.start + j] }}</span>
                   <span v-if="findOpen && hitsOn[g.start + j]" class="find-badge" :title="t('{0} matches', hitsOn[g.start + j])">{{ hitsOn[g.start + j] }}</span>
                 </button>

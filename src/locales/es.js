@@ -1392,4 +1392,11 @@ export default {
   "This file comes from a newer Slidecko. What this version does not know is left out.": "Este archivo procede de una versión más reciente de Slidecko. Lo que esta versión no conoce se omite.",
   "{0} elements could not be read and were left out.": "No se pudieron leer {0} elementos y se omitieron.",
   "The browser’s storage was full: older snapshots of this project were removed to make room.": "El almacenamiento del navegador estaba lleno: se eliminaron instantáneas más antiguas de este proyecto para hacer sitio.",
+  "Comments": "Comentarios",
+  "Resolved": "Resuelto",
+  "Delete comment": "Eliminar comentario",
+  "New comment": "Nuevo comentario",
+  "Comment on this slide (not shown when presenting)": "Comentario sobre esta diapositiva (no se ve al presentar)",
+  "Add comment": "Añadir comentario",
+  "{0} open comments": "{0} comentarios pendientes",
 }

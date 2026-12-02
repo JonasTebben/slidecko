@@ -340,3 +340,9 @@ test('a full disk: the older half of the project\'s snapshots makes room and the
   assert.match(S.ui.status, /storage was full/)
   await S.removeProject('full')
 })
+test('comments: text only, trimmed and limited, author/time/done kept when valid, empty ones dropped', async () => {
+  const { cleanSlides } = await import('./store.js')
+  const [s] = cleanSlides([{ elements: [], comments: [{ text: '  Check the figure ', author: ' Ann ', at: 1700000000000.4, done: true }, { text: '   ' }, { text: 'x', at: -1, done: 'yes', html: '<b>' }, 'junk'] }])
+  assert.deepEqual(s.comments, [{ text: 'Check the figure', author: 'Ann', at: 1700000000000, done: true }, { text: 'x' }])
+  assert.equal(cleanSlides([{ elements: [], comments: [] }])[0].comments, undefined)
+})

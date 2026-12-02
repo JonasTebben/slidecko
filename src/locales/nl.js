@@ -1392,4 +1392,11 @@ export default {
   "This file comes from a newer Slidecko. What this version does not know is left out.": "Dit bestand komt uit een nieuwere versie van Slidecko. Wat deze versie niet kent, ontbreekt.",
   "{0} elements could not be read and were left out.": "{0} elementen konden niet worden gelezen en ontbreken.",
   "The browser’s storage was full: older snapshots of this project were removed to make room.": "De opslag van de browser was vol: oudere momentopnamen van dit project zijn verwijderd om ruimte te maken.",
+  "Comments": "Opmerkingen",
+  "Resolved": "Afgehandeld",
+  "Delete comment": "Opmerking verwijderen",
+  "New comment": "Nieuwe opmerking",
+  "Comment on this slide (not shown when presenting)": "Opmerking bij deze dia (niet zichtbaar tijdens het presenteren)",
+  "Add comment": "Opmerking toevoegen",
+  "{0} open comments": "{0} open opmerkingen",
 }

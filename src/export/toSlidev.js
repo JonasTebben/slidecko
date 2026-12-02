@@ -364,6 +364,8 @@ function slideFm(slide, first) {
   // planned seconds for rehearsing: Slidev ignores the key, an import reads it back
   if ((slide.duration || 0) !== (+fmGet(fm, 'plannedTime') || 0)) fm = [fm.replace(/^plannedTime:.*\n?/gm, '').trim(), slide.duration && `plannedTime: ${slide.duration}`].filter(Boolean).join('\n')
   fm = withTransition(fm, slide.transition)
+  // review comments as JSON on one line (JSON is YAML): Slidev ignores the key, an import reads it back
+  fm = fmSet(fm, 'comments', slide.comments?.length ? JSON.stringify(slide.comments) : '')
   // table of contents, background picture (fit and darkening are Slidecko's, Slidev ignores them) and Slidev's class:
   // (written only when set: the editor removes them from slide.fm itself, see setSlideProp, so older projects keep theirs)
   if (slide.hideInToc) fm = fmSet(fm, 'hideInToc', 'true')

@@ -6,6 +6,8 @@ import { parseRatio, formatSize } from '../slide/format.js'
 import { CENTERED, themeStyle, fontKey, SHADOWS } from '../slide/themes.js'
 import { applyUno } from '../slide/uno.js'
 import { t } from '../core/i18n.js'
+
+const fmJson = (fm, key) => { try { return JSON.parse(fmGet(fm, key) || 'null') ?? undefined } catch { return undefined } } // cleanSlide checks what it holds
 import { listItems, codeStages } from '../present/clicks.js'
 import { iconTags, readIconStyle, getIcon } from '../slide/icons.js'
 import { loadMath, formulaHtml } from '../slide/math.js'
@@ -159,7 +161,7 @@ export async function importSlidev(path, files, theme, known = {}, { slideIds } 
       const bg = bgPath(fmGet(s.fm, 'background')), bgId = bg && await asset(bg)
       slides.push({ id: uid(), layout: s.layout, elements,
         ...(bgId && { bg: { asset: bgId, src: bg, fit: fmGet(s.fm, 'backgroundSize'), dim: +fmGet(s.fm, 'backgroundDim') || undefined } }),
-        ...(fmGet(s.fm, 'hideInToc') === 'true' && { hideInToc: true }), cls: fmGet(s.fm, 'class'), fm: s.fm, md: s.md, file: s.file, notes: s.notes, gap: s.gap, hidden: s.hidden, transition: s.transition, hideMaster: fmGet(s.fm, 'hideMaster') === 'true', duration: +fmGet(s.fm, 'plannedTime') || undefined })
+        ...(fmGet(s.fm, 'hideInToc') === 'true' && { hideInToc: true }), cls: fmGet(s.fm, 'class'), fm: s.fm, md: s.md, file: s.file, notes: s.notes, gap: s.gap, hidden: s.hidden, transition: s.transition, hideMaster: fmGet(s.fm, 'hideMaster') === 'true', duration: +fmGet(s.fm, 'plannedTime') || undefined, comments: fmJson(s.fm, 'comments') })
     }
   } finally {
     host.remove()

@@ -423,6 +423,33 @@ for (const key of ['pptx', 'odp', 'html', 'slidev', 'git', 'json']) if (files[ke
   if (!opened && key !== 'json') throw new Error('no new project opened')
   if (slides < DECK.slides.length) throw new Error(`${slides} slides`)
 })
+await step('dev: comments are added on the slide; decks become PowerPoint sections; both come back from PPTX (comments also from ODP), the HTML presentation leaves comments out', async () => {
+  await page.evaluate(async () => {
+    const S = await import('/src/core/store.js')
+    await S.createProject({ title: 'decks', slides: [{ elements: [], comments: [{ text: 'Check <this> & that zqx', author: 'Ann', at: 1700000000000 }] }, { elements: [] }, { file: '02_Part_two.md', elements: [] }] })
+    S.ui.sel = []
+  })
+  await page.fill('.inspector textarea[aria-label="New comment"]', 'Second zqx')
+  await page.locator('.inspector button:has-text("Add comment")').click()
+  await page.waitForFunction(() => document.querySelector('.thumb[aria-current="true"] .comment-badge')?.textContent.trim() === '2')
+  const back = async key => {
+    const f = await download(page, () => page.evaluate(async k => (await import('/src/core/actions.js')).exportAs(k), key), `dev-comments-${key}`)
+    return page.evaluate(async ({ b64, name }) => {
+      const A = await import('/src/core/actions.js'), S = await import('/src/core/store.js')
+      const before = S.deck.id
+      await A.importPresentations([new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name)])
+      const r = { files: S.deck.slides.map(s => s.file || '').join(), comments: S.deck.slides[0].comments?.map(c => [c.text, c.author || '', c.at]) }
+      await S.openProject(before) // back to the project with the comments
+      return r
+    }, { b64: readFileSync(f.path).toString('base64'), name: f.name })
+  }
+  const want = JSON.stringify([['Check <this> & that zqx', 'Ann', 1700000000000], ['Second zqx']])
+  const pptx = await back('pptx'), odp = await back('odp')
+  if (pptx.files !== ',,02_Part_two.md') throw new Error(`decks after import: ${pptx.files}`)
+  for (const [k, r] of [['pptx', pptx], ['odp', odp]]) if (JSON.stringify(r.comments?.map(([t, a]) => (a ? [t, a] : [t]))) !== JSON.stringify([['Check <this> & that zqx', 'Ann'], ['Second zqx']]) || r.comments[0][2] !== 1700000000000) throw new Error(`${k} comments: ${JSON.stringify(r.comments)} (want ${want})`)
+  const html = await download(page, () => page.evaluate(async () => (await import('/src/core/actions.js')).exportAs('html')), 'dev-comments-html')
+  if (/zqx/.test(readFileSync(html.path, 'utf8'))) throw new Error('comments in the HTML presentation')
+})
 await step('dev: a Slidev folder imported as a new project is measured without the open project\'s font sizes', async () => {
   const h = await page.evaluate(async () => {
     const A = await import('/src/core/actions.js'), S = await import('/src/core/store.js')

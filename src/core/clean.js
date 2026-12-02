@@ -215,6 +215,11 @@ function cleanBg(b) {
   return { asset: b.asset, src: str(b.src) || '/images/background.png', ...(b.fit === 'contain' && { fit: 'contain' }), ...(b.dim > 0 && { dim: Math.round(num(b.dim, 0, 90)) }) }
 }
 const SLIDE_ID = /^[\w-]{1,40}$/
+// review comments on a slide: plain text (shown as text, never as HTML), who wrote it (imported files name them), when (ms), done
+export const cleanComments = list => (Array.isArray(list) ? list : []).filter(c => str(c?.text)?.trim()).slice(0, 200).map(c => ({
+  text: c.text.trim().slice(0, 4000), ...(str(c.author)?.trim() && { author: c.author.trim().slice(0, 100) }),
+  ...(Number.isFinite(c.at) && c.at > 0 && { at: Math.round(c.at) }), ...(c.done === true && { done: true }),
+}))
 function cleanSlide(s) {
   return {
     id: uid(),
@@ -232,6 +237,7 @@ function cleanSlide(s) {
     ...(cleanBg(s.bg) && { bg: cleanBg(s.bg) }),
     ...(c => str(c)?.trim() && { cls: c.replace(/[^\w\s:.\-[\]%/!#()]/g, '').trim().slice(0, 300) })(s.cls ?? fmGet(str(s.fm), 'class')), // Slidev's class: frontmatter, kept for the export
     ...(validDuration(s.duration) && { duration: Math.round(s.duration) }), // planned seconds for rehearsing
+    ...(cleanComments(s.comments).length && { comments: cleanComments(s.comments) }),
     type: /^[\w-]{1,40}$/.test(str(s.type) ?? '') ? s.type : undefined, // its project layout (see layoutOf)
     elements: (Array.isArray(s.elements) ? s.elements : []).map(cleanEl).filter(Boolean),
   }

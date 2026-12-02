@@ -645,8 +645,17 @@ export async function importPptx(file) {
   const cached = (m, path) => { if (!m.has(path)) m.set(path, part(path)); return m.get(path) }
   const slides = []
   let slideNo = 0 // for slide number fields
-  const ids = all(pres, 'sldId').map(s => s.getAttributeNS(R, 'id'))
-  for (const id of ids) {
+  // sections become decks; the first section is the main deck (file names like the editor's, see fileName in actions.js)
+  const deckOf = new Map()
+  all(pres, 'section').forEach((sec, i) => {
+    const file = i && `${String(i + 1).padStart(2, '0')}_${(sec.getAttribute('name') || '').trim().replace(/[^\wäöüÄÖÜß-]+/g, '_') || 'Deck'}.md`
+    if (file) for (const x of all(sec, 'sldId')) deckOf.set(x.getAttribute('id'), file)
+  })
+  // comment authors, by id: the classic list and the one of threaded comments
+  const authors = new Map([...all(await read('ppt/commentAuthors.xml'), 'cmAuthor'), ...all(await read('ppt/authors.xml'), 'author')].map(a => [a.getAttribute('id'), a.getAttribute('name')]))
+  const ids = all(pres, 'sldId').filter(s => s.getAttributeNS(R, 'id')) // not the sldId entries inside the sections
+  for (const sld of ids) {
+    const id = sld.getAttributeNS(R, 'id'), file = deckOf.get(sld.getAttribute('id'))
     const path = presRels[id]?.target
     if (!path || !zip.file(path)) continue
     const s = await part(path)
@@ -667,7 +676,18 @@ export async function importPptx(file) {
     const notesPath = Object.values(s.rels).find(r => r.type === 'notesSlide')?.target
     const notesDoc = notesPath && await read(notesPath)
     const notes = notesDoc ? all(notesDoc, 'sp').filter(sp => all(sp, 'ph')[0]?.getAttribute('type') === 'body').map(sp => all(sp, 'p').map(p => all(p, 't').map(t => t.textContent).join('')).join('\n')).join('\n').trim() : ''
-    slides.push({ layout: 'default', notes, elements, ...(hidden && { hidden }) })
+    // review comments: the classic kind (p:cm, authors in commentAuthors.xml) and PowerPoint's threaded ones (with
+    // their replies and resolved state, authors in authors.xml); the part's root tells which
+    const comments = []
+    for (const r of Object.values(s.rels).filter(r => r.type === 'comments')) {
+      for (const cm of all(await read(r.target), 'cm')) {
+        const text = n => kid(n, 'text')?.textContent ?? all(kid(n, 'txBody'), 'p').map(p => all(p, 't').map(x => x.textContent).join('')).join('\n')
+        const one = (n, done) => ({ text: text(n), author: authors.get(n.getAttribute('authorId')), at: Date.parse(n.getAttribute('dt') || n.getAttribute('created')), ...(done && { done }) })
+        const done = cm.getAttribute('status') === 'resolved'
+        comments.push(one(cm, done), ...all(cm, 'reply').map(x => one(x, done)))
+      }
+    }
+    slides.push({ layout: 'default', notes, elements, comments, ...(hidden && { hidden }), ...(file && { file }) })
   }
   const title = all(await read('docProps/core.xml'), 'title')[0]?.textContent?.trim()
   return { title: title || file.name.replace(/\.\w+$/, ''), slides, assets, ...format }
@@ -743,7 +763,7 @@ export async function importOdp(file) {
     for (const n of kids(parent)) {
       tag(); from = out.length; sid = n.getAttribute('xml:id') || at(n, 'draw:id')
       if (n.localName === 'g') { out.push(...await shapes(n, decor)); continue }
-      if (n.localName === 'notes' || n.localName === 'forms') continue
+      if (n.localName === 'notes' || n.localName === 'forms' || n.localName === 'annotation') continue // annotation: a review comment, read per page
       if (decor && at(n, 'presentation:placeholder') === 'true') continue
       const cls = at(n, 'presentation:class')
       if (decor && cls && cls !== 'graphic') continue // header/footer/page-number fields of the master
@@ -811,8 +831,10 @@ export async function importOdp(file) {
     const bg = bgOf(at(page, 'draw:style-name')) || bgOf(master && at(master, 'draw:style-name'))
     const full = { x: Math.round(dx), y: Math.round(dy), w: Math.round(pw * k), h: Math.round(ph * k) }
     const notes = all(kid(page, 'notes'), 'frame').filter(f => at(f, 'presentation:class') === 'notes').flatMap(f => all(f, 'p').map(p => p.textContent)).join('\n').trim()
+    // review comments (LibreOffice's annotations)
+    const comments = kids(page, 'annotation').map(a => ({ text: all(a, 'p').map(p => p.textContent).join('\n'), author: all(a, 'creator')[0]?.textContent, at: Date.parse(all(a, 'date')[0]?.textContent) }))
     slides.push({
-      layout: 'default', notes, elements: applyClicks([
+      layout: 'default', notes, comments, elements: applyClicks([
         ...(bg ? [{ type: 'shape', shape: 'rect', ...full, fill: bg, stroke: 'none', strokeWidth: 0, radius: 0 }] : []),
         ...(master ? await shapes(master, true) : []),
         ...await shapes(page, false),

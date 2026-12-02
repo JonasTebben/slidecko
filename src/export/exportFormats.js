@@ -452,6 +452,7 @@ export async function htmlDeck(root, title, list, files) {
   const data = JSON.parse(deckFile(list)), byData = new Map(Object.entries(data.assets).map(([id, d]) => [d, id]))
   const ext = d => ({ 'svg+xml': 'svg', jpeg: 'jpg', 'x-icon': 'ico', quicktime: 'mov', mpeg: 'mp3', 'x-m4a': 'm4a', 'x-wav': 'wav' })[d.match(/^data:(?:image|font|video|audio)\/([\w.+-]+)/)?.[1]] || d.match(/^data:(?:image|font|video|audio)\/(\w+)/)?.[1] || 'bin'
   if (files) for (const [id, d] of Object.entries(data.assets)) { files[`images/${id}.${ext(d)}`] = d; data.assets[id] = `images/${id}.${ext(d)}` }
+  for (const s of data.slides) delete s.comments // review comments are for the authors, the file is for the audience
   const project = JSON.stringify(data)
   // runnable code blocks: the runner (public/runner.js) rides along and runs in a sandboxed srcdoc iframe
   const runner = root.querySelector('pre[data-run]') ? await fetch('runner.js').then(r => (r.ok ? r.text() : ''), () => '') : ''

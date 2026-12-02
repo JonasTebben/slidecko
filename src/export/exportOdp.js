@@ -5,7 +5,7 @@ import JSZip from 'jszip'
 // defineLayout, defineSlideMaster, addSlide → addText / addImage / addShape / addTable / addNotes.
 // Units as in pptxgenjs: positions in inches, font sizes, spacing and line widths in points.
 
-const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:anim="urn:oasis:names:tc:opendocument:xmlns:animation:1.0" xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" office:version="1.3" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0"'
+const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:anim="urn:oasis:names:tc:opendocument:xmlns:animation:1.0" xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" xmlns:officeooo="http://openoffice.org/2009/office" office:version="1.3" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0"'
 // control characters (terminal escapes pasted into code, notes) are not allowed in XML: Impress would refuse the file
 const esc = s => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const inch = v => `${(+v || 0).toFixed(4)}in`
@@ -27,6 +27,7 @@ export class OdpDoc {
   }
   defineLayout({ width, height }) { this.size = { width, height } }
   defineSlideMaster(m) { this.masters[m.title] = m }
+  addSection() {} // OpenDocument has no slide sections
   addSlide(o) {
     const s = new OdpSlide(this, o?.masterName)
     this.slides.push(s)
@@ -125,6 +126,7 @@ class OdpSlide {
     this.notes = ''
   }
   addNotes(t) { this.notes = t }
+  addComments(list) { this.comments = list } // review comments: LibreOffice's annotations
   addImage(o) { this.items.push(`<draw:frame draw:style-name="${this.doc.style('graphic', `<style:graphic-properties draw:stroke="none" draw:fill="none" ${shadow(o)}/>`, 'gr')}" svg:x="${inch(o.x)}" svg:y="${inch(o.y)}" svg:width="${inch(o.w)}" svg:height="${inch(o.h)}"><draw:image xlink:href="${this.doc.image(o.data)}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>${o.altText ? `<svg:desc>${esc(o.altText)}</svg:desc>` : ''}${onClick(o)}</draw:frame>`) }
 
   addShape(kind, o) {
@@ -243,6 +245,7 @@ class OdpSlide {
     // appear / disappear on click (clicks: set by exportPptx.js): the objects get ids the animations point to
     const id = k => `s${i + 1}o${k}`, clicks = this.clicks || []
     const items = this.items.map((x, k) => (clicks.some(c => c.objs.includes(k)) ? x.replace(/^<draw:\w+/, m => `${m} xml:id="${id(k)}" draw:id="${id(k)}"`) : x))
-    return `<draw:page draw:name="Slide ${i + 1}" draw:master-page-name="${esc(this.master || 'Standard')}"${dp}>${items.join('')}${clickAnimations(clicks, id)}${notes}</draw:page>`
+    const remarks = (this.comments || []).map((c, k) => `<officeooo:annotation svg:x="${inch(0.1 + k * 0.1)}" svg:y="${inch(0.1 + k * 0.1)}" svg:width="2in" svg:height="1in">${c.author ? `<dc:creator>${esc(c.author)}</dc:creator>` : ''}<dc:date>${new Date(c.at || Date.now()).toISOString()}</dc:date>${c.text.split('\n').map(l => `<text:p>${textXml(l)}</text:p>`).join('')}</officeooo:annotation>`).join('')
+    return `<draw:page draw:name="Slide ${i + 1}" draw:master-page-name="${esc(this.master || 'Standard')}"${dp}>${items.join('')}${remarks}${clickAnimations(clicks, id)}${notes}</draw:page>`
   }
 }

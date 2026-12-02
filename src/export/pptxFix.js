@@ -55,3 +55,32 @@ export function clickTiming(xml, clicks = []) {
   const slideCond = (k, e) => `<p:${k}CondLst><p:cond evt="${e}" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:${k}CondLst>`
   return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${body}</p:childTnLst></p:cTn>${slideCond('prev', 'onPrev')}${slideCond('next', 'onNext')}</p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`
 }
+
+// review comments as PowerPoint's slide comments (the classic kind, which PowerPoint, LibreOffice and Google Slides read):
+// one author list and a comment part per slide that has comments. lists: per slide, in file order, its comments.
+// Returns the package parts to add (path -> XML), with the relations and content types they need, or null.
+// shortcut: "done" has no place in this kind of comment and is not written; PowerPoint's threaded comments would carry it
+const xmlText = s => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const PML = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"', HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+const CT = 'application/vnd.openxmlformats-officedocument.presentationml.'
+export function commentParts(lists) {
+  const authors = [], parts = {}, rels = {}, types = {}
+  lists.forEach((list, i) => {
+    if (!list?.length) return
+    const cms = list.map((c, k) => {
+      let a = authors.findIndex(x => x.name === (c.author || ''))
+      if (a < 0) a = authors.push({ name: c.author || '', last: 0 }) - 1
+      return `<p:cm authorId="${a}" dt="${new Date(c.at || Date.now()).toISOString()}" idx="${++authors[a].last}"><p:pos x="${10 + k * 10}" y="${10 + k * 10}"/><p:text>${xmlText(c.text)}</p:text></p:cm>`
+    })
+    const path = `ppt/comments/comment${i + 1}.xml`
+    parts[path] = `${HEAD}<p:cmLst ${PML}>${cms.join('')}</p:cmLst>`
+    rels[`ppt/slides/_rels/slide${i + 1}.xml.rels`] = ['comments', `../comments/comment${i + 1}.xml`]
+    types['/' + path] = CT + 'comments+xml'
+  })
+  if (!authors.length) return null
+  const initials = n => n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 3)
+  parts['ppt/commentAuthors.xml'] = `${HEAD}<p:cmAuthorLst ${PML}>${authors.map((a, i) => `<p:cmAuthor id="${i}" name="${xmlText(a.name)}" initials="${xmlText(initials(a.name))}" lastIdx="${a.last}" clrIdx="${i % 8}"/>`).join('')}</p:cmAuthorLst>`
+  rels['ppt/_rels/presentation.xml.rels'] = ['commentAuthors', 'commentAuthors.xml']
+  types['/ppt/commentAuthors.xml'] = CT + 'commentAuthors+xml'
+  return { parts, rels, types }
+}

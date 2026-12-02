@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { onePPr, numberFont, decorative, DECORATIVE, uniqueIds, clickTiming } from './pptxFix.js'
+import { onePPr, numberFont, decorative, DECORATIVE, uniqueIds, clickTiming, commentParts } from './pptxFix.js'
 
 test('numbers follow the text font, bullets keep theirs', () => {
   assert.equal(numberFont('<a:buSzPct val="100000"/><a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod" startAt="6"/><a:buSzPct val="100000"/><a:buChar char="•"/>'),
@@ -39,4 +39,15 @@ test('a repeated object id (pptxgenjs numbers tables apart) gets a new one; clic
   const xml = '<p:cNvPr id="1"/><p:cNvPr id="2"/><p:cNvPr id="3"/><p:cNvPr id="2"/>'
   assert.equal(uniqueIds(xml), '<p:cNvPr id="1"/><p:cNvPr id="2"/><p:cNvPr id="3"/><p:cNvPr id="4"/>')
   assert.match(clickTiming(uniqueIds(xml), [{ objs: [2], click: 1 }]), /spid="4"/)
+})
+
+test('review comments: one part per slide with comments, authors listed once, text escaped', () => {
+  assert.equal(commentParts([undefined, []]), null)
+  const { parts, rels, types } = commentParts([[{ text: 'a < b & "c"', author: 'Ann Lee', at: 0 }], undefined, [{ text: 'x' }, { text: 'y', author: 'Ann Lee', at: 1700000000000 }]])
+  assert.deepEqual(Object.keys(parts).sort(), ['ppt/commentAuthors.xml', 'ppt/comments/comment1.xml', 'ppt/comments/comment3.xml'])
+  assert.match(parts['ppt/comments/comment1.xml'], /<p:text>a &lt; b &amp; &quot;c&quot;<\/p:text>/)
+  assert.match(parts['ppt/comments/comment3.xml'], /authorId="1"[^>]*idx="1".*authorId="0" dt="2023-11-14T22:13:20.000Z" idx="2"/)
+  assert.match(parts['ppt/commentAuthors.xml'], /<p:cmAuthor id="0" name="Ann Lee" initials="AL" lastIdx="2" clrIdx="0"\/><p:cmAuthor id="1" name="" initials="" lastIdx="1" clrIdx="1"\/>/)
+  assert.deepEqual(rels['ppt/slides/_rels/slide3.xml.rels'], ['comments', '../comments/comment3.xml'])
+  assert.equal(types['/ppt/commentAuthors.xml'], 'application/vnd.openxmlformats-officedocument.presentationml.commentAuthors+xml')
 })

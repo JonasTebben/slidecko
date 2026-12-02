@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { parseSlidev, headFormat } from '../import/parseSlidev.js'
+import { parseSlidev, headFormat, fmGet } from '../import/parseSlidev.js'
 import { toSlidev, slideToMarkdown, imagePath, flowHash, slidevNames, slideHash } from './toSlidev.js'
 
 const box = { x: 0, y: 0, w: 400, h: 100 }
@@ -306,4 +306,15 @@ test('notes edited on an unchanged imported slide reach the export (the rest sta
 // imported slide as changed, so its Slidev export is no longer byte for byte. Change this value only on purpose.
 test('slideHash stays the same for the same slide', () => {
   assert.equal(slideHash({ layout: 'default', elements: [{ id: 'a', type: 'text', x: 56, y: 40, w: 868, h: 40, html: '<h1>Hi</h1>', title: true }, { id: 'b', type: 'shape', shape: 'rect', x: 1, y: 2, w: 3, h: 4, fill: '#ff0000' }] }), 1833458702)
+})
+
+test('review comments: one JSON line in the frontmatter, read back as written, removed with the last comment', () => {
+  const hi = { id: 'a', type: 'text', ...box, html: '<p>Hi</p>' }
+  const comments = [{ text: 'Line one\nline two: "quoted" --- not a slide break', author: 'Ann', at: 1700000000000 }, { text: 'Done', done: true }]
+  const slides = [{ layout: 'default', comments, elements: [hi] }, { layout: 'default', fm: `comments: ${JSON.stringify(comments)}`, elements: [hi] }]
+  const md = toSlidev({ title: 'T', theme: 'hell', entry: 'slides.md', transition: 'none', slides }, {}).files['slides.md']
+  const back = parseSlidev(md)
+  assert.equal(back.length, 2)
+  assert.deepEqual(JSON.parse(fmGet(back[0].fm, 'comments')), comments)
+  assert.equal(fmGet(back[1].fm, 'comments'), undefined) // the editor removed them
 })
